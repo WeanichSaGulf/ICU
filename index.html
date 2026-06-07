@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>กระดานสื่อสารผู้ป่วย ICU | ICU Patient Communication Board</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --yes: #22c55e;
+    --no: #ef4444;
+    --shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    --radius: 18px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "Sarabun", "Tahoma", system-ui, sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    text-align: center;
+    padding: 14px 12px 6px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: clamp(1.2rem, 3vw, 1.8rem);
+  }
+  header p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: clamp(0.8rem, 2vw, 1rem);
+  }
+
+  /* Display bar: shows the currently selected message in large text */
+  .display {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 8px 10px 4px;
+    background: var(--panel);
+    border: 3px solid var(--accent);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 74px;
+  }
+  .display .msg {
+    flex: 1;
+    font-size: clamp(1.6rem, 5vw, 3rem);
+    font-weight: 700;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+  .display .msg.placeholder { color: var(--muted); font-weight: 500; }
+
+  .display-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    border: none;
+    border-radius: 14px;
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 1.4rem;
+    padding: 12px 14px;
+    cursor: pointer;
+    min-width: 56px;
+    min-height: 56px;
+  }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn.speak { background: var(--accent); color: #00131f; }
+
+  /* Quick yes / no row */
+  .quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 8px 10px;
+  }
+  .quick button {
+    border: none;
+    border-radius: var(--radius);
+    padding: 18px;
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    font-weight: 800;
+    color: #00131f;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+  }
+  .quick .yes { background: var(--yes); }
+  .quick .no { background: var(--no); color: #fff; }
+  .quick button:active { transform: scale(0.97); }
+
+  main { padding: 6px 10px 40px; }
+
+  .category {
+    background: var(--panel);
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .category h2 {
+    margin: 0;
+    padding: 12px 16px;
+    font-size: clamp(1rem, 3vw, 1.3rem);
+    background: var(--panel-2);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .category h2 .en { color: var(--muted); font-size: 0.8em; font-weight: 500; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    padding: 12px;
+  }
+  .word {
+    border: none;
+    border-radius: 14px;
+    background: #475569;
+    color: var(--text);
+    padding: 18px 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.12s;
+    min-height: 92px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .word:hover { background: #546178; }
+  .word:active { transform: scale(0.96); background: var(--accent); color: #00131f; }
+  .word .emoji { font-size: 2rem; line-height: 1; }
+  .word .th { font-size: clamp(1.05rem, 3.2vw, 1.4rem); font-weight: 700; }
+  .word .en { font-size: 0.75rem; color: var(--muted); }
+
+  /* Sentence builder section */
+  .category.builder { border: 2px solid #f59e0b; }
+  .category.builder h2 { background: #78350f; }
+  .builder-label {
+    color: #fcd34d;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 10px 16px 0;
+    letter-spacing: 0.3px;
+  }
+  .builder-grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    padding: 6px 12px;
+  }
+  .word.small {
+    min-height: 64px;
+    padding: 10px 6px;
+    background: #b45309;
+  }
+  .word.small:hover { background: #c2680c; }
+  .word.small:active { background: #fcd34d; color: #3b1d00; }
+  .word.small .th { font-size: clamp(1rem, 3vw, 1.25rem); }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.75rem;
+    padding: 10px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>กระดานสื่อสารผู้ป่วย</h1>
+    <p>แตะคำสำเร็จรูปเพื่อพูดทันที หรือใช้ “สร้างประโยคเอง” แตะหลายคำต่อกันเป็นประโยค แล้วกด 🔊 · Tap a ready phrase, or chain words in “Build a sentence”, then press 🔊</p>
+  </header>
+
+  <!-- Big display showing the chosen message -->
+  <div class="display">
+    <div id="message" class="msg placeholder">แตะคำด้านล่าง…</div>
+    <div class="display-actions">
+      <button class="icon-btn speak" id="speakBtn" title="พูด / Speak" aria-label="พูด">🔊</button>
+      <button class="icon-btn" id="backBtn" title="ลบคำสุดท้าย / Delete last word" aria-label="ลบคำสุดท้าย">⌫</button>
+      <button class="icon-btn" id="clearBtn" title="ล้าง / Clear" aria-label="ล้าง">✖</button>
+    </div>
+  </div>
+
+  <!-- Always-visible yes / no -->
+  <div class="quick">
+    <button class="yes" data-say="ใช่">ใช่ / Yes 👍</button>
+    <button class="no" data-say="ไม่ใช่">ไม่ใช่ / No 👎</button>
+  </div>
+
+  <main id="board"></main>
+
+  <footer>ICU Patient Communication Board · ใช้งานได้แม้ไม่มีอินเทอร์เน็ต (เสียงพูดต้องเปิดผ่านเบราว์เซอร์)</footer>
+
+<script>
+  // Word categories. Each item: emoji, Thai text (spoken & shown), English helper label.
+  const CATEGORIES = [
+    {
+      title: "ความต้องการ", en: "I need", icon: "🙏",
+      words: [
+        { e: "💧", th: "ขอน้ำ", en: "Water" },
+        { e: "🍚", th: "หิวข้าว", en: "Hungry" },
+        { e: "🚽", th: "ปวดปัสสาวะ", en: "Pee" },
+        { e: "💩", th: "ปวดอุจจาระ", en: "Poo" },
+        { e: "🛏️", th: "อยากนอน", en: "Sleep" },
+        { e: "🪑", th: "อยากลุกนั่ง", en: "Sit up" },
+        { e: "🔄", th: "ช่วยพลิกตัว", en: "Turn me" },
+        { e: "🧣", th: "ขอผ้าห่ม", en: "Blanket" },
+      ],
+    },
+    {
+      title: "อาการ / ความรู้สึก", en: "Symptoms", icon: "🤒",
+      words: [
+        { e: "😣", th: "เจ็บ ปวด", en: "Pain" },
+        { e: "😮‍💨", th: "หายใจไม่ออก", en: "Can't breathe" },
+        { e: "😫", th: "เหนื่อย", en: "Tired" },
+        { e: "🥶", th: "หนาว", en: "Cold" },
+        { e: "🥵", th: "ร้อน", en: "Hot" },
+        { e: "🤢", th: "คลื่นไส้", en: "Nausea" },
+        { e: "😵‍💫", th: "เวียนหัว", en: "Dizzy" },
+        { e: "🪥", th: "คันคอ มีเสมหะ", en: "Phlegm" },
+        { e: "👅", th: "ปากแห้ง", en: "Dry mouth" },
+      ],
+    },
+    {
+      title: "ตรงไหนเจ็บ", en: "Where it hurts", icon: "📍",
+      words: [
+        { e: "🧠", th: "ปวดหัว", en: "Head" },
+        { e: "❤️", th: "เจ็บหน้าอก", en: "Chest" },
+        { e: "🫃", th: "ปวดท้อง", en: "Stomach" },
+        { e: "🔙", th: "ปวดหลัง", en: "Back" },
+        { e: "💪", th: "ปวดแขน", en: "Arm" },
+        { e: "🦵", th: "ปวดขา", en: "Leg" },
+        { e: "🦷", th: "เจ็บปาก เจ็บคอ", en: "Mouth/Throat" },
+      ],
+    },
+    {
+      title: "ขอความช่วยเหลือ", en: "Please help", icon: "🆘",
+      words: [
+        { e: "👩‍⚕️", th: "เรียกพยาบาล", en: "Call nurse" },
+        { e: "🩺", th: "เรียกหมอ", en: "Call doctor" },
+        { e: "🌬️", th: "ดูดเสมหะ", en: "Suction" },
+        { e: "🛗", th: "ปรับเตียง", en: "Adjust bed" },
+        { e: "💡", th: "เปิดไฟ", en: "Light on" },
+        { e: "🌙", th: "ปิดไฟ", en: "Light off" },
+        { e: "🔇", th: "เสียงดังเกินไป", en: "Too loud" },
+        { e: "💊", th: "ขอยาแก้ปวด", en: "Pain med" },
+      ],
+    },
+    {
+      title: "คำถาม", en: "Questions", icon: "❓",
+      words: [
+        { e: "🕐", th: "ตอนนี้กี่โมง", en: "What time?" },
+        { e: "📅", th: "วันนี้วันอะไร", en: "What day?" },
+        { e: "🏥", th: "ฉันเป็นอะไร", en: "What's wrong with me?" },
+        { e: "🏠", th: "เมื่อไหร่ได้กลับบ้าน", en: "Go home when?" },
+        { e: "👨‍👩‍👧", th: "ครอบครัวอยู่ไหน", en: "Where's my family?" },
+        { e: "🩻", th: "ผลตรวจเป็นยังไง", en: "Test results?" },
+      ],
+    },
+    {
+      title: "ความรู้สึก / คำพูด", en: "Feelings & words", icon: "💬",
+      words: [
+        { e: "🙂", th: "สบายดี", en: "I'm okay" },
+        { e: "😢", th: "ไม่สบายใจ", en: "Not okay" },
+        { e: "😨", th: "กลัว", en: "Scared" },
+        { e: "🙏", th: "ขอบคุณ", en: "Thank you" },
+        { e: "❤️", th: "รักนะ", en: "Love you" },
+        { e: "🤝", th: "อยู่กับฉันด้วย", en: "Stay with me" },
+        { e: "😴", th: "อยากพักผ่อน", en: "Want to rest" },
+        { e: "✋", th: "เดี๋ยวก่อน", en: "Wait" },
+      ],
+    },
+  ];
+
+  // Sentence builder: small, simple words to chain into a sentence.
+  // Tapping these ADDS the word to the message instead of replacing it.
+  const BUILDER = {
+    title: "สร้างประโยคเอง", en: "Build a sentence — tap words in a row", icon: "🧩",
+    groups: [
+      {
+        label: "ใคร / Who",
+        words: [
+          { th: "ฉัน", en: "I/me" },
+          { th: "คุณ", en: "you" },
+          { th: "หมอ", en: "doctor" },
+          { th: "พยาบาล", en: "nurse" },
+          { th: "ลูก", en: "child" },
+          { th: "ครอบครัว", en: "family" },
+        ],
+      },
+      {
+        label: "ทำอะไร / Action",
+        words: [
+          { th: "อยาก", en: "want" },
+          { th: "ขอ", en: "ask for" },
+          { th: "ช่วย", en: "help" },
+          { th: "เรียก", en: "call" },
+          { th: "รู้สึก", en: "feel" },
+          { th: "กิน", en: "eat" },
+          { th: "ดื่ม", en: "drink" },
+          { th: "ไป", en: "go" },
+          { th: "นอน", en: "sleep" },
+          { th: "ลุก", en: "get up" },
+        ],
+      },
+      {
+        label: "สิ่งของ / Thing",
+        words: [
+          { th: "น้ำ", en: "water" },
+          { th: "ข้าว", en: "food" },
+          { th: "ยา", en: "medicine" },
+          { th: "ห้องน้ำ", en: "toilet" },
+          { th: "เตียง", en: "bed" },
+          { th: "ผ้าห่ม", en: "blanket" },
+          { th: "บ้าน", en: "home" },
+          { th: "โทรศัพท์", en: "phone" },
+        ],
+      },
+      {
+        label: "ลักษณะ / Describe",
+        words: [
+          { th: "เจ็บ", en: "hurts" },
+          { th: "เหนื่อย", en: "tired" },
+          { th: "หนาว", en: "cold" },
+          { th: "ร้อน", en: "hot" },
+          { th: "หิว", en: "hungry" },
+          { th: "ดี", en: "good" },
+          { th: "ไม่", en: "not" },
+          { th: "มาก", en: "very" },
+          { th: "นิดหน่อย", en: "a little" },
+        ],
+      },
+      {
+        label: "คำถาม / เวลา · Question / Time",
+        words: [
+          { th: "อะไร", en: "what" },
+          { th: "ที่ไหน", en: "where" },
+          { th: "เมื่อไหร่", en: "when" },
+          { th: "ทำไม", en: "why" },
+          { th: "ตอนนี้", en: "now" },
+          { th: "เดี๋ยว", en: "later" },
+          { th: "หน่อย", en: "please" },
+          { th: "ครับ/ค่ะ", en: "polite" },
+        ],
+      },
+    ],
+  };
+
+  const board = document.getElementById("board");
+  const messageEl = document.getElementById("message");
+  const placeholderText = "แตะคำด้านล่าง…";
+
+  // The message is stored as a list of words (tokens) so we can add/remove them.
+  let tokens = [];
+
+  // Pick a Thai voice if available
+  let thaiVoice = null;
+  function loadVoices() {
+    const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+    thaiVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("th")) || null;
+  }
+  if (window.speechSynthesis) {
+    loadVoices();
+    speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  function speak(text) {
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "th-TH";
+    if (thaiVoice) u.voice = thaiVoice;
+    u.rate = 0.9;
+    u.pitch = 1;
+    speechSynthesis.speak(u);
+  }
+
+  function renderTokens() {
+    if (tokens.length === 0) {
+      messageEl.textContent = placeholderText;
+      messageEl.classList.add("placeholder");
+    } else {
+      messageEl.textContent = tokens.join(" ");
+      messageEl.classList.remove("placeholder");
+    }
+  }
+
+  // Replace the whole message with one ready-made phrase (used by quick phrases & categories)
+  function setMessage(text) {
+    tokens = [text];
+    renderTokens();
+    speak(text);
+  }
+
+  // Add a small word to the end so a sentence can be built (used by the builder)
+  function appendWord(text) {
+    tokens.push(text);
+    renderTokens();
+    speak(text);
+  }
+
+  function backspaceWord() {
+    tokens.pop();
+    renderTokens();
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+
+  function clearMessage() {
+    tokens = [];
+    renderTokens();
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+
+  // Build the sentence-builder section first (appends words)
+  (function buildBuilder() {
+    const section = document.createElement("section");
+    section.className = "category builder";
+    const h2 = document.createElement("h2");
+    h2.innerHTML = `<span>${BUILDER.icon}</span> ${BUILDER.title} <span class="en">${BUILDER.en}</span>`;
+    section.appendChild(h2);
+
+    BUILDER.groups.forEach(group => {
+      const label = document.createElement("div");
+      label.className = "builder-label";
+      label.textContent = group.label;
+      section.appendChild(label);
+
+      const grid = document.createElement("div");
+      grid.className = "grid builder-grid";
+      group.words.forEach(w => {
+        const btn = document.createElement("button");
+        btn.className = "word small";
+        btn.innerHTML =
+          `<span class="th">${w.th}</span>` +
+          `<span class="en">${w.en}</span>`;
+        btn.addEventListener("click", () => appendWord(w.th));
+        grid.appendChild(btn);
+      });
+      section.appendChild(grid);
+    });
+    board.appendChild(section);
+  })();
+
+  // Build the board
+  CATEGORIES.forEach(cat => {
+    const section = document.createElement("section");
+    section.className = "category";
+    const h2 = document.createElement("h2");
+    h2.innerHTML = `<span>${cat.icon}</span> ${cat.title} <span class="en">${cat.en}</span>`;
+    section.appendChild(h2);
+
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    cat.words.forEach(w => {
+      const btn = document.createElement("button");
+      btn.className = "word";
+      btn.innerHTML =
+        `<span class="emoji">${w.e}</span>` +
+        `<span class="th">${w.th}</span>` +
+        `<span class="en">${w.en}</span>`;
+      btn.addEventListener("click", () => setMessage(w.th));
+      grid.appendChild(btn);
+    });
+    section.appendChild(grid);
+    board.appendChild(section);
+  });
+
+  // Quick yes / no
+  document.querySelectorAll(".quick button").forEach(b => {
+    b.addEventListener("click", () => setMessage(b.dataset.say));
+  });
+
+  // Display controls
+  document.getElementById("speakBtn").addEventListener("click", () => {
+    if (!messageEl.classList.contains("placeholder")) speak(messageEl.textContent);
+  });
+  document.getElementById("backBtn").addEventListener("click", backspaceWord);
+  document.getElementById("clearBtn").addEventListener("click", clearMessage);
+</script>
+</body>
+</html>
